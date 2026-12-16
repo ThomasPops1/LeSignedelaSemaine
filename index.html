@@ -213,38 +213,40 @@ function idxOf(n){for(var i=0;i<W.length;i++)if(W[i].n===n)return i;return -1}
 function paintSeen(){var bs=document.querySelectorAll('.story');for(var k=0;k<bs.length;k++){var i=+bs[k].getAttribute('data-i');if(st.seen.indexOf(W[i].n)>=0&&!bs[k].querySelector('.seen'))bs[k].appendChild(A.el('span','seen','✓'))}}
 function mmss(t){t=Math.floor(t);return Math.floor(t/60)+':'+('0'+(t%60)).slice(-2)}
 var nw=A.g('stories').querySelector('[data-i="0"]');if(nw)nw.appendChild(A.el('span','new','Nouveau'));
-A.on(function(w,i){var c=A.g('stories').querySelector('[data-i="'+i+'"]');if(c&&c.scrollIntoView)c.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});end.hidden=true;stopQuiz()});
+A.on(function(w,i){var c=A.g('stories').querySelector('[data-i="'+i+'"]');if(c&&c.scrollIntoView)c.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});end.hidden=true;if(qz)qz.sw=false;stopQuiz()});
 var end=A.el('div','endcard');end.hidden=true;var et=A.el('p');var eb=A.el('button');eb.type='button';end.appendChild(et);end.appendChild(eb);stage.appendChild(end);
 var qz=null,qEl=A.el('div','qz');qEl.hidden=true;stage.appendChild(qEl);
 var re=A.el('button','re');re.type='button';re.textContent='↺ Refaire le quiz';re.hidden=true;end.appendChild(re);
 v.addEventListener('play',function(){if(!qz)end.hidden=true});
 function showEnd(pre){
  var n=W[A.cur].n;if(st.seen.indexOf(n)<0)st.seen.push(n);st.last=null;sv(st);paintSeen();paintStars();
- re.hidden=!hasQ(W[A.cur]);re.onclick=function(){startQuiz()};
+ re.hidden=!qwOf(A.cur);re.onclick=function(){startQuiz()};
  if(A.cur<W.length-1){var nx=W[A.cur+1];et.textContent=pre||'Envie de continuer ?';eb.textContent='▶ Voir la semaine '+nx.n+' ('+nx.words.join(', ')+')';eb.onclick=function(){A.go(A.cur+1,true)}}
  else{et.textContent=pre||'Vous avez vu toutes les vidéos 👏';eb.textContent='Revenir à la dernière semaine';eb.onclick=function(){A.go(0,false)}}
  end.hidden=false}
-function hasQ(w){return !!(w.marks&&w.marks.length)}
+function hasQ(w){return !!(w&&w.marks&&w.marks.length)}
+function qwOf(i){return hasQ(W[i+1])?W[i+1]:(hasQ(W[i])?W[i]:null)}
 function shuf(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),x=a[i];a[i]=a[j];a[j]=x}return a}
 function paintStars(){var bs=document.querySelectorAll('.story');for(var k=0;k<bs.length;k++){var i=+bs[k].getAttribute('data-i'),n=W[i].n;if(st.quiz&&st.quiz[n]===W[i].words.length&&!bs[k].querySelector('.star'))bs[k].appendChild(A.el('span','star','★'))}}
-function stopQuiz(){if(!qz)return;qz=null;qEl.hidden=true;v.muted=qMuted;v.dispatchEvent(new Event('volumechange'));if(A.refreshSound)A.refreshSound()}
+function stopQuiz(){if(!qz)return;var q0=qz;qz=null;qEl.hidden=true;v.muted=qMuted;v.dispatchEvent(new Event('volumechange'));if(A.refreshSound)A.refreshSound();if(q0.sw)A.go(A.cur,false)}
 var qMuted=false;
 function startQuiz(){
- var w=W[A.cur];if(!hasQ(w))return;end.hidden=true;
- var pool=[];W.forEach(function(o){o.words.forEach(function(x){if(x!==o.words[0]||true)pool.push({x:x,own:o===w})})});
+ var w=qwOf(A.cur);if(!w)return;end.hidden=true;
  var items=shuf(w.words.map(function(x,j){return j}));
- qz={w:w,items:items,k:0,score:0,start:0,stop:0};qMuted=v.muted;v.muted=true;
+ var sw=(w!==W[A.cur]);
+ var q=qz={w:w,items:items,k:0,score:0,start:0,stop:0,sw:sw};qMuted=v.muted;v.muted=true;
  var all=[];W.forEach(function(o){o.words.forEach(function(x){all.push(x)})});
- qz.opts=function(j){var good=w.words[j],same=shuf(w.words.filter(function(x){return x!==good})),other=shuf(all.filter(function(x){return x!==good&&w.words.indexOf(x)<0&&x.toLowerCase().indexOf(good.toLowerCase())<0&&good.toLowerCase().indexOf(x.toLowerCase())<0}));
+ q.opts=function(j){var good=w.words[j],same=shuf(w.words.filter(function(x){return x!==good})),other=shuf(all.filter(function(x){return x!==good&&w.words.indexOf(x)<0&&x.toLowerCase().indexOf(good.toLowerCase())<0&&good.toLowerCase().indexOf(x.toLowerCase())<0}));
   var d=same.concat(other).slice(0,2);return shuf([good].concat(d))};
- ask()}
+ if(sw){v.pause();var onm=function(){v.removeEventListener('loadedmetadata',onm);if(qz===q)ask()};v.addEventListener('loadedmetadata',onm);v.src=w.src[0];v.load()}
+ else ask()}
 function ask(){
  var q=qz,w=q.w;if(q.k>=q.items.length){return finish()}
  var j=q.items[q.k],m=w.marks[j],good=w.words[j];
  q.start=m[0];q.stop=Math.min(Math.max(m[1],m[0]+2)+0.2,(v.duration||999)-0.3);
  v.currentTime=q.start;A.play();
  qEl.innerHTML='';qEl.hidden=false;
- var hd=A.el('div','hd');var ht=A.el('span','',(q.k+1)+'/'+q.items.length+' · Que signifie ce signe ?');ht.setAttribute('aria-live','polite');hd.appendChild(ht);
+ var hd=A.el('div','hd');var ht=A.el('span','',(q.k+1)+'/'+q.items.length+' · '+(q.sw?'Révision sem. '+w.n+' · Ce signe ?':'Que signifie ce signe ?'));ht.setAttribute('aria-live','polite');hd.appendChild(ht);
  var sk=A.el('button','sk','Passer');sk.type='button';sk.setAttribute('aria-label','Passer le quiz');sk.onclick=function(){stopQuiz();showEnd()};hd.appendChild(sk);qEl.appendChild(hd);
  var box=A.el('div','opts');qEl.appendChild(box);
  q.opts(j).forEach(function(x){var b=A.el('button','',x);b.type='button';b.onclick=function(){
@@ -252,11 +254,11 @@ function ask(){
   if(x===good){q.score++;ht.textContent='Bravo ! 👏'}else{b.className='ko';b.textContent='✗ '+x;ht.textContent='C’était « '+good+' »'}
   sk.remove();var nx=A.el('button','nx',q.k+1<q.items.length?'Suivant →':'Mon score');nx.type='button';nx.onclick=function(){q.k++;ask()};hd.appendChild(nx);nx.focus()};box.appendChild(b)})}
 function finish(){var q=qz,n=q.w.n,tot=q.items.length,sc=q.score;st.quiz=st.quiz||{};if(!st.quiz[n]||sc>st.quiz[n])st.quiz[n]=sc;sv(st);stopQuiz();v.pause();
- showEnd('Quiz : '+sc+'/'+tot+(sc===tot?' — parfait ! ★':sc>=tot-1?' — bravo !':' — vous y êtes presque !'))}
+ showEnd('Quiz'+(q.sw?' de révision (semaine '+n+')':'')+' : '+sc+'/'+tot+(sc===tot?' — parfait ! ★':sc>=tot-1?' — bravo !':' — vous y êtes presque !'))}
 v.addEventListener('timeupdate',function(){if(qz&&v.currentTime>=qz.stop){v.currentTime=qz.start}});
 v.addEventListener('ended',function(){
  if(qz){v.currentTime=qz.start;A.play();return}
- if(hasQ(W[A.cur]))startQuiz();else showEnd()});
+ if(qwOf(A.cur))startQuiz();else showEnd()});
 var lastSave=0;
 v.addEventListener('timeupdate',function(){var now=Date.now();if(qz||now-lastSave<2500||!v.duration||v.ended)return;lastSave=now;
  var n=W[A.cur].n;st.last={n:n,t:v.currentTime,d:v.duration};
